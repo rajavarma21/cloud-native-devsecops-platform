@@ -16,9 +16,24 @@ const navigation = [
 ]
 
 const services = [
-  { name: 'Frontend', detail: 'React · Vite', port: '5174', color: 'purple' },
-  { name: 'Backend API', detail: 'Node.js · Express', port: '5001', color: 'blue' },
-  { name: 'Cache layer', detail: 'Redis', port: '6379', color: 'orange' },
+  {
+    name: 'Frontend',
+    detail: 'React · Vite · Nginx',
+    port: '8080',
+    color: 'purple',
+  },
+  {
+    name: 'Backend API',
+    detail: 'Node.js · Express',
+    port: '5001',
+    color: 'blue',
+  },
+  {
+    name: 'Cache layer',
+    detail: 'Redis',
+    port: '6379',
+    color: 'orange',
+  },
 ]
 
 const pipeline = [
@@ -32,15 +47,30 @@ function App() {
   const [active, setActive] = useState('Overview')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notice, setNotice] = useState(false)
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001'
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
   const [apiHealth, setApiHealth] = useState('checking')
   const [redisHealth, setRedisHealth] = useState('checking')
+  const [frontendHealth, setFrontendHealth] = useState('checking')
 
-  useEffect(() => {
+useEffect(() => {
     let active = true
+        async function checkFrontendHealth() {
+      try {
+        const response = await fetch(window.location.origin, {
+          method: 'HEAD',
+          cache: 'no-store',
+        })
 
-    async function checkHealth() {
+        if (!active) return
+
+        setFrontendHealth(response.ok ? 'healthy' : 'unavailable')
+      } catch {
+        if (!active) return
+        setFrontendHealth('unavailable')
+      }
+    }
+	async function checkHealth() {
       try {
         const response = await fetch(`${API_BASE_URL}/health/ready`)
         const data = await response.json()
@@ -62,7 +92,12 @@ function App() {
     }
 
     checkHealth()
-    const interval = setInterval(checkHealth, 15000)
+    checkFrontendHealth()
+
+    const interval = setInterval(() => {
+      checkHealth()
+      checkFrontendHealth()
+    }, 15000)
 
     return () => {
       active = false
@@ -100,7 +135,6 @@ function App() {
             >
               <Icon size={18} />
               <span>{label}</span>
-              {label === 'Security Center' && <span className="nav-count">2</span>}
             </button>
           ))}
         </nav>
@@ -132,15 +166,10 @@ function App() {
             <div className="breadcrumb">Platform <span>/</span> <strong>{active}</strong></div>
           </div>
           <div className="topbar-actions">
-            <div className="environment"><span /> LOCAL ENVIRONMENT <ChevronMark /></div>
-            <a
-              className="quick-link"
-              href="http://localhost:8081/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Jenkins <ExternalLink size={14} />
-            </a>
+            <div className="environment"><span /> AWS EC2 ENVIRONMENT <ChevronMark /></div>
+            <span className="quick-link" title="Access Jenkins through an SSH tunnel">
+  Jenkins · Private
+</span>
             <a
               className="quick-link"
               href="https://github.com/rajavarma21/cloud-native-devsecops-platform"
@@ -168,37 +197,81 @@ function App() {
                 <Activity size={13} /> Jenkins integration
               </span>
             </div>
-
             <p className="panel-description">
               Inspect your CI/CD builds, test results, and security reports.
             </p>
 
-            <div className="deployment-actions">
-              <a
-                className="quick-link"
-                href="http://localhost:8081/job/CloudForge-CI/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open CloudForge-CI <ExternalLink size={14} />
-              </a>
-
-              <a
-                className="quick-link"
-                href="http://localhost:8081/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Jenkins dashboard <ExternalLink size={14} />
-              </a>
-            </div>
-
+          <div className="deployment-actions">
+                <p className="panel-description">
+                Jenkins is privately accessible. Connect through an SSH tunnel to view
+                pipeline builds and reports.
+                 </p>
+        </div>
             <p className="panel-description">
               Build status is shown in Jenkins; this page does not yet fetch live build data.
             </p>
           </section>
         )}
-        <div className="page-content">
+                 {active === 'Services' && (
+            <section className="page-content">
+              <section className="welcome-row">
+                <div>
+                  <div className="eyebrow">
+                    <span className="eyebrow-dot" /> SERVICE MONITORING
+                  </div>
+                  <h1>Services</h1>
+                  <p className="welcome-description">
+                    Live health information for CloudForge application services.
+                  </p>
+                </div>
+              </section>
+
+              <section className="content-grid">
+                {services.map((service) => {
+                  const status =
+                    service.name === 'Backend API'
+                      ? apiHealth
+                      : service.name === 'Cache layer'
+                        ? redisHealth
+                        : frontendHealth
+
+                  return (
+                    <div className="panel" key={service.name}>
+                      <div className="panel-heading">
+                        <div>
+                          <div className="panel-kicker">APPLICATION SERVICE</div>
+                          <h2>{service.name}</h2>
+                        </div>
+                        <span className={`subtle-badge ${status}`}>
+                          {status === 'healthy'
+                            ? 'HEALTHY'
+                            : status === 'checking'
+                              ? 'CHECKING'
+                              : status === 'unavailable'
+                                ? 'UNAVAILABLE'
+                                : 'UNKNOWN'}
+                        </span>
+                      </div>
+
+                      <p className="panel-description">{service.detail}</p>
+
+                      <div className="service-row">
+                        <div className="service-copy">
+                          <strong>Endpoint port</strong>
+                          <span>localhost:{service.port}</span>
+                        </div>
+                        <div className={`service-icon ${service.color}`}>
+                          <Server size={19} />
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </section>
+            </section>
+          )}
+	  {active === 'Overview' && (
+		  <div className="page-content">
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="eyebrow-dot" /> CLOUD-NATIVE CONTROL PLANE</div>
@@ -214,7 +287,9 @@ function App() {
             </button>
           </section>
 
-          <section className="status-banner">
+	  {active === 'Overview' && (
+          <>
+	  <section className="status-banner">
   <div className="status-icon">
     <CheckCircle2 size={21} />
   </div>
@@ -250,7 +325,7 @@ function App() {
             <MetricCard title="Services configured" value="03" change="Frontend, API & cache" icon={Boxes} tone="purple" trend="up" />
             <MetricCard title="Pipeline stages" value="04" change="Build → scan → deploy" icon={Workflow} tone="blue" trend="up" />
             <MetricCard title="Security layers" value="04" change="Planned security controls" icon={ShieldCheck} tone="green" trend="up" />
-            <MetricCard title="Cloud resources" value="00" change="No AWS resources created" icon={Cloud} tone="orange" trend="flat" />
+            <MetricCard title="Cloud resources" value="01" change="AWS EC2 deployment active" icon={Cloud} tone="orange" trend="flat" />
           </section>
 
           <section className="content-grid">
@@ -303,7 +378,10 @@ function App() {
               </div>
               <div className="security-score">
                 <div className="score-ring"><div><strong>--</strong><span>REPORTS IN JENKINS</span></div></div>
-                <div className="score-copy"><strong>Security reports available in Jenkins</strong><p>Review Trivy container scans, dependency audit results, and backend test reports from the CI pipeline.</p><a className="quick-link" href="http://localhost:8081/job/CloudForge-CI/lastSuccessfulBuild/" target="_blank" rel="noreferrer">View latest successful build <ExternalLink size={14} /></a></div>
+                <div className="score-copy"><strong>Security reports available in Jenkins</strong><p>Review Trivy container scans, dependency audit results, and backend test reports from the CI pipeline.</p><p className="panel-description">
+  Access Jenkins through an SSH tunnel to review the latest Trivy scans,
+  dependency audit, and backend test reports.
+</p></div>
               </div>
               <div className="security-tags">
                 <span><LockKeyhole size={13} /> Dependency audit</span>
@@ -323,7 +401,10 @@ function App() {
           </section>
 
           <footer className="footer"><div className="footer-brand"><Zap size={15} /> CloudForge <span>· DevSecOps portfolio project</span></div><div><span className="footer-dot" /> Local demo <span className="footer-divider">|</span> Built for secure delivery</div></footer>
+	 </>
+	 )}
         </div>
+	)}
       </main>
     </div>
   )
