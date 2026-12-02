@@ -276,6 +276,7 @@ The following screenshots demonstrate the successfully implemented Prometheus an
 | ![Prometheus target](docs/screenshots/19-aws-prometheus-target-up.png) | Prometheus backend target reporting UP |
 | ![ECR images](docs/screenshots/20-ecr-container-images.png) | Tagged container images in Amazon ECR |
 | ![Running containers](docs/screenshots/21-aws-cloudforge-containers-running.png) | CloudForge and Jenkins containers running on EC2 |
+| ![AWS Grafana dashboard](docs/screenshots/22-aws-grafana-cloudforge-dashboard.png) | CloudForge AWS application monitoring with Prometheus metrics in Grafana |
 
 ## Prerequisites
 
