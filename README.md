@@ -4,8 +4,7 @@ A production-oriented DevSecOps portfolio project demonstrating containerized ap
 
 **Project:** CloudForge
 **Repository:** [cloud-native-devsecops-platform](https://github.com/rajavarma21/cloud-native-devsecops-platform)
-**Status:** Local application, Jenkins CI pipeline, Prometheus integration and Grafana provisioning implemented. AWS deployment is planned.
-
+**Status:** AWS EC2 deployment implemented. Docker Compose application, Jenkins CI, ECR image storage, Prometheus monitoring and Grafana provisioning are operational.
 ---
 
 ## Table of Contents
@@ -14,17 +13,18 @@ A production-oriented DevSecOps portfolio project demonstrating containerized ap
 2. [Architecture](#architecture)
 3. [Technology Stack](#technology-stack)
 4. [Key Features](#key-features)
-5. [Screenshots and Evidence](#screenshots-and-evidence)
-6. [Prerequisites](#prerequisites)
-7. [Local Setup](#local-setup)
-8. [Application Endpoints](#application-endpoints)
-9. [Monitoring and Observability](#monitoring-and-observability)
-10. [CI/CD Pipeline](#cicd-pipeline)
-11. [DevSecOps and Security](#devsecops-and-security)
-12. [Repository Structure](#repository-structure)
-13. [Troubleshooting](#troubleshooting)
-14. [Future Enhancements](#future-enhancements)
-15. [Skills Demonstrated](#skills-demonstrated)
+5. [AWS Deployment](#aws-deployment)
+6. [Screenshots and Evidence](#screenshots-and-evidence)
+7. [Prerequisites](#prerequisites)
+8. [Local Setup](#local-setup)
+9. [Application Endpoints](#application-endpoints)
+10. [Monitoring and Observability](#monitoring-and-observability)
+11. [CI/CD Pipeline](#cicd-pipeline)
+12. [DevSecOps and Security](#devsecops-and-security)
+13. [Repository Structure](#repository-structure)
+14. [Troubleshooting](#troubleshooting)
+15. [Future Enhancements](#future-enhancements)
+16. [Skills Demonstrated](#skills-demonstrated)
 
 ---
 
@@ -46,9 +46,21 @@ The application consists of:
 
 The project follows DevSecOps principles by incorporating automated testing, security validation and observability into the application lifecycle.
 
-**Current implementation:** Local Docker-based application and monitoring stack, with Jenkins CI and security scanning.
+**Current implementation:**
 
-**Future implementation:** AWS infrastructure using Terraform, Amazon ECR, ECS Fargate, IAM and CloudWatch.
+- Local development using Docker Compose.
+- AWS EC2 deployment using Docker Compose.
+- Amazon ECR repository for container image storage.
+- Jenkins CI pipeline with backend tests, npm audit and Trivy scans.
+- Prometheus metrics collection and Grafana dashboards.
+- Backend readiness and Redis connectivity verification.
+
+**Future enhancements:**
+
+- Terraform-managed AWS infrastructure.
+- Amazon EKS or ECS Fargate deployment.
+- Automated Jenkins-to-AWS deployment pipeline.
+- CloudWatch integration and additional infrastructure monitoring.
 
 ---
 
@@ -119,6 +131,39 @@ flowchart TB
 
 ---
 
+## AWS Deployment
+
+CloudForge is deployed on an Amazon EC2 instance in the AWS Sydney region (`ap-southeast-2`).
+
+### Deployed architecture
+
+```mermaid
+flowchart TB
+    User[User Browser] -->|HTTP :8080| EC2
+
+    subgraph AWS["AWS - ap-southeast-2"]
+        EC2["EC2 Instance - Amazon Linux 2023"]
+
+        ECR["Amazon ECR - devsecops-app"]
+
+        subgraph Docker["Docker Compose on EC2"]
+            Frontend["React Frontend - Nginx"]
+            Backend["Node.js / Express API"]
+            Redis[("Redis")]
+            Prometheus["Prometheus"]
+            Grafana["Grafana"]
+            Jenkins["Jenkins CI"]
+        end
+
+        ECR -. "Container image storage" .-> Docker
+        Frontend --> Backend
+        Backend --> Redis
+        Backend -->|"/metrics"| Prometheus
+        Prometheus --> Grafana
+    end
+
+    User -->|SSH tunnel for private access| Jenkins
+
 ## Technology Stack
 
 | Category | Technology |
@@ -134,9 +179,12 @@ flowchart TB
 | Container security | Trivy |
 | Metrics collection | Prometheus |
 | Monitoring dashboards | Grafana |
-| Infrastructure as Code | Terraform — planned |
-| Cloud platform | AWS — planned |
-
+| Infrastructure as Code | Terraform — in progress |
+| Cloud platform | AWS |
+| Compute | Amazon EC2 |
+| Container registry | Amazon ECR |
+| AWS identity | IAM instance role |
+| Deployment | Docker Compose on EC2 |
 ---
 
 ## Key Features
@@ -217,6 +265,16 @@ The following screenshots demonstrate the successfully implemented Prometheus an
 | ![Grafana dashboard](docs/screenshots/14-grafana-cloudforge-dashboard.png) | Grafana application monitoring dashboard with HTTP and latency metrics |
 | ![Docker monitoring stack](docs/screenshots/15-docker-compose-monitoring-stack.png) | Running application, CI, and monitoring containers |
 
+### AWS Deployment Evidence
+
+| Screenshot | Evidence |
+|---|---|
+| ![EC2 running](docs/screenshots/16-aws-ec2-instance-running.png) | AWS EC2 instance running with successful status checks |
+| ![CloudForge dashboard](docs/screenshots/17-aws-cloudforge-live-dashboard.png) | Live CloudForge application hosted on AWS EC2 |
+| ![API and Redis](docs/screenshots/18-aws-api-redis-healthy.png) | Backend readiness and Redis connectivity |
+| ![Prometheus target](docs/screenshots/19-aws-prometheus-target-up.png) | Prometheus backend target reporting UP |
+| ![ECR images](docs/screenshots/20-ecr-container-images.png) | Tagged container images in Amazon ECR |
+| ![Running containers](docs/screenshots/21-aws-cloudforge-containers-running.png) | CloudForge and Jenkins containers running on EC2 |
 
 ## Prerequisites
 
@@ -590,22 +648,20 @@ npm test
 
 ## Future Enhancements
 
-The following items are planned, not yet completed:
+The following enhancements are planned or in progress:
 
-- [x] Final verification and screenshots of Grafana dashboard provisioning.
-- [ ] Improve monitoring with additional application and infrastructure metrics.
-- [ ] Configure Prometheus alerting rules.
-- [ ] Review and pin container image versions.
-- [ ] Improve Jenkins security scan reporting and failure handling.
-- [ ] Provision AWS infrastructure using Terraform.
-- [ ] Create Amazon ECR repositories.
-- [ ] Deploy containers to Amazon ECS Fargate.
-- [ ] Configure IAM roles and least-privilege permissions.
-- [ ] Configure CloudWatch logs and metrics.
-- [ ] Integrate Jenkins with AWS deployment.
+- [x] AWS EC2 application deployment using Docker Compose.
+- [x] Amazon ECR repository creation.
+- [x] Prometheus and Grafana monitoring deployment.
+- [x] AWS deployment verification and documentation.
+- [ ] Complete Terraform infrastructure modules and deployment.
+- [ ] Deploy the platform on Amazon EKS or ECS Fargate.
+- [ ] Integrate Jenkins with an automated AWS deployment pipeline.
+- [ ] Configure CloudWatch logs, metrics and alarms.
+- [ ] Improve Prometheus alerting and infrastructure monitoring.
+- [ ] Review container image version pinning and security.
 - [ ] Document AWS cost controls and resource cleanup.
 
-**AWS deployment is not currently implemented.** These items represent future development work.
 
 ---
 
