@@ -164,6 +164,7 @@ flowchart TB
 
     User -->|SSH tunnel for private access| Jenkins
 
+```
 ## Technology Stack
 
 | Category | Technology |
