@@ -60,7 +60,6 @@ The project follows DevSecOps principles by incorporating automated testing, sec
 - Terraform-managed AWS infrastructure.
 - Amazon EKS or ECS Fargate deployment.
 - Automated Jenkins-to-AWS deployment pipeline.
-- CloudWatch integration and additional infrastructure monitoring.
 
 ---
 
@@ -145,7 +144,10 @@ flowchart TB
         EC2["EC2 Instance - Amazon Linux 2023"]
 
         ECR["Amazon ECR - devsecops-app"]
-
+        CloudWatchAgent["CloudWatch Agent on EC2"]
+        CloudWatchLogs["Amazon CloudWatch Logs"]
+        CloudWatchMetrics["Amazon CloudWatch Metrics"]
+        SNS["Amazon SNS - Email Alerts"]
         subgraph Docker["Docker Compose on EC2"]
             Frontend["React Frontend - Nginx"]
             Backend["Node.js / Express API"]
@@ -160,7 +162,14 @@ flowchart TB
         Backend --> Redis
         Backend -->|"/metrics"| Prometheus
         Prometheus --> Grafana
-    end
+
+        Backend -. "Docker JSON logs" .-> CloudWatchAgent
+        CloudWatchAgent -->|Backend logs| CloudWatchLogs
+        CloudWatchAgent -->|Memory and disk metrics| CloudWatchMetrics
+        EC2 -. "CPUUtilization" .-> CloudWatchMetrics
+        CloudWatchMetrics -->|Alarm notifications| SNS
+     end
+
 
     User -->|SSH tunnel for private access| Jenkins
 
@@ -185,7 +194,11 @@ flowchart TB
 | Compute | Amazon EC2 |
 | Container registry | Amazon ECR |
 | AWS identity | IAM instance role |
+| AWS logging | Amazon CloudWatch Logs |
+| AWS infrastructure metrics | CloudWatch Agent, Amazon CloudWatch |
+| AWS alert notifications | Amazon SNS |
 | Deployment | Docker Compose on EC2 |
+
 ---
 
 ## Key Features
@@ -222,7 +235,9 @@ flowchart TB
 - Grafana Prometheus datasource provisioning.
 - Grafana dashboard provisioning.
 - Persistent monitoring data volumes.
-
+- AWS CloudWatch backend log collection.
+- EC2 CPU, memory and disk monitoring.
+- CloudWatch alarms with Amazon SNS email notifications.
 ---
 
 ## Screenshots and Evidence
@@ -277,7 +292,10 @@ The following screenshots demonstrate the successfully implemented Prometheus an
 | ![ECR images](docs/screenshots/20-ecr-container-images.png) | Tagged container images in Amazon ECR |
 | ![Running containers](docs/screenshots/21-aws-cloudforge-containers-running.png) | CloudForge and Jenkins containers running on EC2 |
 | ![AWS Grafana dashboard](docs/screenshots/22-aws-grafana-cloudforge-dashboard.png) | CloudForge AWS application monitoring with Prometheus metrics in Grafana |
-
+| ![CloudWatch backend logs](docs/screenshots/23-cloudwatch-backend-logs.png) | CloudWatch collecting Docker backend logs from AWS EC2 |
+| ![CloudWatch CPU alarm](docs/screenshots/24-cloudwatch-cpu-alarm-sns.png) | EC2 CPU monitoring with an 80% threshold and SNS email notifications |
+| ![CloudWatch memory and disk metrics](docs/screenshots/25-cloudwatch-ec2-memory-disk-metrics.png) | EC2 memory and root disk utilization collected through the CloudWatch Agent |
+| ![CloudWatch memory and disk alarms](docs/screenshots/26-cloudwatch-memory-disk-alarms.png) | CloudWatch memory and disk alarms with SNS actions enabled |
 ## Prerequisites
 
 Install the following tools:
@@ -472,6 +490,41 @@ Dashboard panels depend on available Prometheus samples and successful datasourc
 
 ---
 
+### AWS CloudWatch
+
+Amazon CloudWatch provides centralized backend log collection and EC2 infrastructure monitoring.
+
+**CloudWatch Logs**
+
+- Log group: `cloudforge/backend`
+- Log stream: EC2 instance backend log stream.
+- Docker backend logs are collected using the CloudWatch Agent.
+- Log retention: 30 days.
+
+**CloudWatch Metrics**
+
+The CloudWatch Agent collects host-level metrics at 60-second intervals.
+
+| Namespace | Metric | Description |
+|---|---|---|
+| AWS/EC2 | `CPUUtilization` | EC2 CPU utilization |
+| CWAgent | `mem_used_percent` | EC2 memory utilization |
+| CWAgent | `disk_used_percent` | Root filesystem disk utilization |
+
+**CloudWatch Alarms**
+
+| Alarm | Threshold | Evaluation |
+|---|---|---|
+| `cloudforge-ec2-high-cpu` | CPU > 80% | 3 of 3 periods, 5 minutes each |
+| `cloudforge-ec2-high-memory` | Memory > 85% | 3 of 3 periods, 5 minutes each |
+| `cloudforge-ec2-high-disk` | Disk > 85% | 3 of 3 periods, 5 minutes each |
+
+All three alarms are configured with missing data treated as not breaching and connected to the `cloudforge-alerts` SNS topic.
+
+**SNS Notifications**
+
+Amazon SNS delivers email notifications for CloudWatch alarm actions. An independent SNS test notification was successfully published and received by the subscribed email address.
+
 ## CI/CD Pipeline
 
 The project uses Jenkins to automate application validation and security checks.
@@ -659,7 +712,9 @@ The following enhancements are planned or in progress:
 - [ ] Complete Terraform infrastructure modules and deployment.
 - [ ] Deploy the platform on Amazon EKS or ECS Fargate.
 - [ ] Integrate Jenkins with an automated AWS deployment pipeline.
-- [ ] Configure CloudWatch logs, metrics and alarms.
+- [x] Configure CloudWatch backend log collection with 30-day retention.
+- [x] Collect EC2 CPU, memory and root disk utilization metrics.
+- [x] Configure CloudWatch CPU, memory and disk alarms with SNS email notifications.
 - [ ] Improve Prometheus alerting and infrastructure monitoring.
 - [ ] Review container image version pinning and security.
 - [ ] Document AWS cost controls and resource cleanup.
@@ -681,7 +736,10 @@ The following enhancements are planned or in progress:
 - Git and GitHub project management.
 - Linux and WSL troubleshooting.
 - DevSecOps practices and observability.
-
+- AWS CloudWatch Logs and infrastructure metrics.
+- CloudWatch Agent configuration and monitoring.
+- CloudWatch alarms and Amazon SNS notifications.
+- AWS IAM instance roles and permissions.
 ---
 
 ## Author
