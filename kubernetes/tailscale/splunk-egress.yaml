@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: splunk-hec
+  namespace: tailscale
+  annotations:
+    tailscale.com/tailnet-ip: "100.119.106.94"
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: https
+      port: 8088
+      protocol: TCP

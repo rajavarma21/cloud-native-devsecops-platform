@@ -5,6 +5,8 @@ const { createClient } = require('redis');
 const cors = require('cors');
 const client = require('@prometheus-io/client');
 const app = express();
+const kubernetesRouter = require('./kubernetes');
+const jenkinsRouter = require('./jenkins');
 // Collect default Node.js metrics
 client.collectDefaultMetrics();
 
@@ -39,6 +41,8 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({ origin: FRONTEND_ORIGIN }));
 app.use(express.json({ limit: '10kb' }));
+app.use('/api/kubernetes', kubernetesRouter);
+app.use('/api/jenkins', jenkinsRouter);
 // HTTP request monitoring middleware
 app.use((req, res, next) => {
   // Avoid monitoring Prometheus scrape requests

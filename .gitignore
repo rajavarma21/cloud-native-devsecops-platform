@@ -19,3 +19,21 @@ node_modules/
 dist/
 coverage/
 .DS_Store
+
+
+# AWS CLI installer and extracted binaries
+awscliv2.zip
+aws/dist/
+
+# Terraform local state and plans
+*.tfstate
+*.tfstate.*
+*.tfplan
+**/.terraform/
+
+# Local backups and editor swap files
+*.backup
+*.swp
+
+# Extracted AWS CLI installer
+aws/

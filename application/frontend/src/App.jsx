@@ -52,6 +52,12 @@ function App() {
   const [apiHealth, setApiHealth] = useState('checking')
   const [redisHealth, setRedisHealth] = useState('checking')
   const [frontendHealth, setFrontendHealth] = useState('checking')
+  const [kubernetesOverview, setKubernetesOverview] = useState(null)
+  const [kubernetesLoading, setKubernetesLoading] = useState(true)
+  const [kubernetesError, setKubernetesError] = useState(null)
+  const [jenkinsBuild, setJenkinsBuild] = useState(null)
+  const [jenkinsLoading, setJenkinsLoading] = useState(true)
+  const [jenkinsError, setJenkinsError] = useState(null)
 
 useEffect(() => {
     let active = true
@@ -104,6 +110,87 @@ useEffect(() => {
       clearInterval(interval)
     }
   }, [API_BASE_URL])
+useEffect(() => {
+    let active = true
+
+    async function fetchKubernetesOverview() {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/kubernetes/overview`,
+          { cache: 'no-store' }
+        )
+
+        if (!response.ok) {
+          throw new Error(`Kubernetes API returned ${response.status}`)
+        }
+
+        const data = await response.json()
+
+        if (data.status !== 'connected' || !data.summary) {
+          throw new Error('Invalid Kubernetes overview response')
+        }
+
+        if (!active) return
+
+        setKubernetesOverview(data)
+        setKubernetesError(null)
+      } catch (error) {
+        if (!active) return
+
+        setKubernetesError(error.message)
+      } finally {
+        if (active) setKubernetesLoading(false)
+      }
+    }
+
+    fetchKubernetesOverview()
+
+    const interval = setInterval(fetchKubernetesOverview, 15000)
+
+    return () => {
+      active = false
+      clearInterval(interval)
+    }
+  }, [API_BASE_URL])
+
+  useEffect(() => {
+    let active = true
+
+    async function fetchJenkinsBuild() {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/jenkins/status`,
+          { cache: 'no-store' }
+        )
+
+        if (!response.ok) {
+          throw new Error(`Jenkins API returned ${response.status}`)
+        }
+
+        const data = await response.json()
+
+        if (!active) return
+
+        setJenkinsBuild(data)
+        setJenkinsError(null)
+      } catch (error) {
+        if (!active) return
+        setJenkinsError(error.message)
+      } finally {
+        if (active) setJenkinsLoading(false)
+      }
+    }
+
+    fetchJenkinsBuild()
+
+    const interval = setInterval(fetchJenkinsBuild, 30000)
+
+    return () => {
+      active = false
+      clearInterval(interval)
+    }
+  }, [API_BASE_URL])
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
@@ -186,6 +273,7 @@ useEffect(() => {
         </header>
 
         {notice && <div className="notice-popover">You're all caught up. No new notifications.</div>}
+
         {active === 'Deployments' && (
           <section className="panel deployment-view">
             <div className="panel-heading">
@@ -194,22 +282,110 @@ useEffect(() => {
                 <h2>Jenkins pipeline</h2>
               </div>
               <span className="subtle-badge">
-                <Activity size={13} /> Jenkins integration
+                <Activity size={13} /> LIVE JENKINS INTEGRATION
               </span>
             </div>
+
             <p className="panel-description">
-              Inspect your CI/CD builds, test results, and security reports.
+              Live CI/CD build information from your CloudForge Jenkins pipeline.
+              Automatically refreshed every 30 seconds.
             </p>
 
-          <div className="deployment-actions">
-                <p className="panel-description">
-                Jenkins is privately accessible. Connect through an SSH tunnel to view
-                pipeline builds and reports.
-                 </p>
-        </div>
-            <p className="panel-description">
-              Build status is shown in Jenkins; this page does not yet fetch live build data.
-            </p>
+            <div className="service-row">
+              <div className="service-copy">
+                <strong>CloudForge-CI</strong>
+                <span>Jenkins continuous integration pipeline</span>
+              </div>
+
+              <span className={`subtle-badge ${
+                jenkinsLoading ? '' :
+                jenkinsError || jenkinsBuild?.status === 'unavailable'
+                  ? 'unavailable'
+                  : jenkinsBuild?.status === 'SUCCESS'
+                    ? 'healthy'
+                    : jenkinsBuild?.status === 'FAILURE'
+                      ? 'unavailable'
+                      : ''
+              }`}>
+                {jenkinsLoading
+                  ? 'LOADING'
+                  : jenkinsError
+                    ? 'UNAVAILABLE'
+                    : jenkinsBuild?.status === 'SUCCESS'
+                      ? 'SUCCESS'
+                      : jenkinsBuild?.status === 'FAILURE'
+                        ? 'FAILED'
+                        : jenkinsBuild?.status || 'UNKNOWN'}
+              </span>
+            </div>
+
+            {jenkinsLoading && (
+              <p className="panel-description">
+                Fetching the latest Jenkins build...
+              </p>
+            )}
+
+            {jenkinsError && (
+              <p className="panel-description">
+                Jenkins connection error: {jenkinsError}
+              </p>
+            )}
+
+            {!jenkinsLoading && !jenkinsError && jenkinsBuild && (
+              <>
+                {jenkinsBuild.buildNumber !== null && (
+                  <div className="content-grid">
+                    <div className="service-row">
+                      <div className="service-copy">
+                        <strong>Latest build</strong>
+                        <span>Build #{jenkinsBuild.buildNumber}</span>
+                      </div>
+                    </div>
+
+                    <div className="service-row">
+                      <div className="service-copy">
+                        <strong>Build duration</strong>
+                        <span>
+                          {jenkinsBuild.duration != null
+                            ? `${(jenkinsBuild.duration / 1000).toFixed(2)} seconds`
+                            : 'Not available'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {jenkinsBuild.timestamp && (
+                  <div className="service-row">
+                    <div className="service-copy">
+                      <strong>Last build time</strong>
+                      <span>
+                        {new Date(jenkinsBuild.timestamp).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {jenkinsBuild.buildUrl && (
+                  <div className="deployment-actions">
+                    <a
+                      className="primary-button"
+                      href={jenkinsBuild.buildUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open Jenkins build <ExternalLink size={15} />
+                    </a>
+                  </div>
+                )}
+
+                {jenkinsBuild.status === 'no_builds' && (
+                  <p className="panel-description">
+                    No Jenkins builds have been recorded yet.
+                  </p>
+                )}
+              </>
+            )}
           </section>
         )}
                  {active === 'Services' && (
@@ -321,13 +497,51 @@ useEffect(() => {
         : 'DEGRADED'}
   </span>
 </section>
-          <section className="metrics-grid">
-            <MetricCard title="Services configured" value="03" change="Frontend, API & cache" icon={Boxes} tone="purple" trend="up" />
-            <MetricCard title="Pipeline stages" value="04" change="Build → scan → deploy" icon={Workflow} tone="blue" trend="up" />
-            <MetricCard title="Security layers" value="04" change="Planned security controls" icon={ShieldCheck} tone="green" trend="up" />
-            <MetricCard title="Cloud resources" value="01" change="AWS EC2 deployment active" icon={Cloud} tone="orange" trend="flat" />
-          </section>
+<section className="metrics-grid">
+  <MetricCard
+    title="Kubernetes Nodes"
+    value={kubernetesLoading ? '...' : kubernetesOverview?.summary?.readyNodes ?? '--'}
+    change={
+      kubernetesOverview
+        ? `of ${kubernetesOverview.summary.nodes} nodes ready`
+        : kubernetesError || 'Waiting for cluster'
+    }
+    icon={Cloud}
+    tone="purple"
+    trend="flat"
+  />
 
+  <MetricCard
+    title="Running Pods"
+    value={kubernetesLoading ? '...' : kubernetesOverview?.summary?.runningPods ?? '--'}
+    change={
+      kubernetesOverview
+        ? `of ${kubernetesOverview.summary.pods} total pods`
+        : kubernetesError || 'Waiting for cluster'
+    }
+    icon={Container}
+    tone="blue"
+    trend="flat"
+  />
+
+  <MetricCard
+    title="Deployments"
+    value={kubernetesLoading ? '...' : kubernetesOverview?.summary?.deployments ?? '--'}
+    change="Kubernetes deployments"
+    icon={GitBranch}
+    tone="green"
+    trend="flat"
+  />
+
+  <MetricCard
+    title="Kubernetes Services"
+    value={kubernetesLoading ? '...' : kubernetesOverview?.summary?.services ?? '--'}
+    change="Cluster services"
+    icon={Boxes}
+    tone="orange"
+    trend="flat"
+  />
+</section>
           <section className="content-grid">
             <div className="panel pipeline-panel">
               <div className="panel-heading">

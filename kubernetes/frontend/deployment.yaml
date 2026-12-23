@@ -1,0 +1,99 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: cloudforge
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: cloudforge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+        app.kubernetes.io/part-of: cloudforge
+    spec:
+      containers:
+        - name: frontend
+          image: 821224640841.dkr.ecr.ap-southeast-2.amazonaws.com/cloudforge-dev:frontend-cf58c80
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - SETGID
+                - SETUID
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: nginx-run
+              mountPath: /var/run
+            - name: nginx-tmp
+              mountPath: /tmp
+            - name: nginx-client-temp
+              mountPath: /var/cache/nginx/client_temp
+            - name: nginx-proxy-temp
+              mountPath: /var/cache/nginx/proxy_temp
+            - name: nginx-fastcgi-temp
+              mountPath: /var/cache/nginx/fastcgi_temp
+            - name: nginx-uwsgi-temp
+              mountPath: /var/cache/nginx/uwsgi_temp
+            - name: nginx-scgi-temp
+              mountPath: /var/cache/nginx/scgi_temp
+      volumes:
+        - name: nginx-cache
+          emptyDir: {}
+        - name: nginx-run
+          emptyDir: {}
+        - name: nginx-tmp
+          emptyDir: {}
+        - name: nginx-client-temp
+          emptyDir: {}
+        - name: nginx-proxy-temp
+          emptyDir: {}
+        - name: nginx-fastcgi-temp
+          emptyDir: {}
+        - name: nginx-uwsgi-temp
+          emptyDir: {}
+        - name: nginx-scgi-temp
+          emptyDir: {}

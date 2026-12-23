@@ -361,3 +361,37 @@ body {
   background: #171a29;
   color: #ffffff;
 }
+/* Live Jenkins deployment status */
+.deployment-view {
+  display: grid;
+  gap: 14px;
+}
+
+.deployment-view .panel-description {
+  margin-bottom: 8px;
+}
+
+.deployment-view .healthy {
+  color: #79e2b2;
+  border-color: #2b5642;
+  background: #1b372d;
+}
+
+.deployment-view .unavailable {
+  color: #ff9999;
+  border-color: #633b42;
+  background: #382027;
+}
+
+.deployment-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 10px;
+}
+
+.deployment-actions .primary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
