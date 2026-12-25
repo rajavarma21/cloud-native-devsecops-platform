@@ -296,6 +296,19 @@ The following screenshots demonstrate the successfully implemented Prometheus an
 | ![CloudWatch CPU alarm](docs/screenshots/24-cloudwatch-cpu-alarm-sns.png) | EC2 CPU monitoring with an 80% threshold and SNS email notifications |
 | ![CloudWatch memory and disk metrics](docs/screenshots/25-cloudwatch-ec2-memory-disk-metrics.png) | EC2 memory and root disk utilization collected through the CloudWatch Agent |
 | ![CloudWatch memory and disk alarms](docs/screenshots/26-cloudwatch-memory-disk-alarms.png) | CloudWatch memory and disk alarms with SNS actions enabled |
+### Terraform and Amazon EKS Evidence
+
+| Screenshot | Evidence |
+|---|---|
+| ![Terraform Kubernetes validation](docs/screenshots/27-terraform-validation-kubernetes-1.37.png) | Terraform validation and Kubernetes 1.37 configuration |
+| ![Terraform network subnet tags](docs/screenshots/28-terraform-network-subnet-tags-validation.png) | Terraform network and subnet tag validation |
+| ![EKS worker migration](docs/screenshots/29-eks-m7i-worker-migration.png) | EKS worker node migration to the m7i instance family |
+| ![EKS metrics server](docs/screenshots/30-eks-metrics-server.png) | Metrics Server deployment in Amazon EKS |
+| ![EKS Redis persistent storage](docs/screenshots/31-eks-redis-persistent-storage.png) | Redis persistent storage configuration in EKS |
+| ![Redis persistence test](docs/screenshots/32-redis-data-persistence-test.png) | Redis data persistence verification |
+| ![EKS frontend deployment](docs/screenshots/33-eks-frontend-deployment-success.png) | Successful frontend deployment in EKS |
+| ![EKS frontend backend connectivity](docs/screenshots/34-eks-frontend-backend-connectivity.png) | Frontend-to-backend connectivity verification in EKS |
+
 ## Prerequisites
 
 Install the following tools:
