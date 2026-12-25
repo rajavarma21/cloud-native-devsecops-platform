@@ -22,7 +22,7 @@ pipeline {
 
         stage('Validate Docker Compose') {
             steps {
-                sh 'docker compose config > /dev/null'
+                sh 'GRAFANA_ADMIN_USER=ci-validation GRAFANA_ADMIN_PASSWORD=ci-validation-only JENKINS_URL=http://jenkins.invalid JENKINS_USER=ci-validation JENKINS_API_TOKEN=ci-validation-only docker compose config > /dev/null'
             }
         }
 
