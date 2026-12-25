@@ -81,13 +81,13 @@ resource "aws_eks_node_group" "replacement" {
   node_role_arn   = aws_iam_role.nodes.arn
   subnet_ids      = var.private_subnet_ids
 
-  instance_types = ["m7i-flex.large"]
+  instance_types = var.node_instance_types
   capacity_type  = "ON_DEMAND"
 
   scaling_config {
-    desired_size = 1
-    min_size     = 1
-    max_size     = 2
+    desired_size = var.desired_size
+    min_size     = var.min_size
+    max_size     = var.max_size
   }
 
   update_config {

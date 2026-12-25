@@ -4,7 +4,7 @@ A production-oriented DevSecOps portfolio project demonstrating containerized ap
 
 **Project:** CloudForge
 **Repository:** [cloud-native-devsecops-platform](https://github.com/rajavarma21/cloud-native-devsecops-platform)
-**Status:** AWS EC2 deployment implemented. Docker Compose application, Jenkins CI, ECR image storage, Prometheus monitoring and Grafana provisioning are operational.
+**Status:** CloudForge runs on AWS EC2 using Docker Compose and has an operational Amazon EKS environment. Jenkins CI, Amazon ECR, Prometheus and Grafana monitoring are implemented. Terraform validates successfully against the existing AWS infrastructure.
 ---
 
 ## Table of Contents
@@ -51,15 +51,18 @@ The project follows DevSecOps principles by incorporating automated testing, sec
 - Local development using Docker Compose.
 - AWS EC2 deployment using Docker Compose.
 - Amazon ECR repository for container image storage.
-- Jenkins CI pipeline with backend tests, npm audit and Trivy scans.
-- Prometheus metrics collection and Grafana dashboards.
+- Jenkins CI pipeline with backend tests, frontend lint/build/audit, Docker builds and Trivy scans.
+- Terraform-managed AWS networking, IAM, ECR and EKS configuration.
+- Amazon EKS workloads for the frontend, backend and Redis.
+- Prometheus metrics collection and Grafana dashboards, including EKS backend monitoring.
 - Backend readiness and Redis connectivity verification.
+
+**Deployment scope:** The Jenkins pipeline currently performs CI validation, image builds and security scans. Automated ECR publishing and EKS deployment from Jenkins remain future enhancements.
 
 **Future enhancements:**
 
-- Terraform-managed AWS infrastructure.
-- Amazon EKS or ECS Fargate deployment.
-- Automated Jenkins-to-AWS deployment pipeline.
+- Automated Jenkins-to-AWS ECR publishing and EKS deployment.
+- Expanded Kubernetes deployment verification and operational automation.
 
 ---
 
@@ -182,14 +185,14 @@ flowchart TB
 | Backend | Node.js, Express |
 | Database / Cache | Redis |
 | Containerization | Docker |
-| Container orchestration | Docker Compose |
+| Container orchestration | Docker Compose, Kubernetes, Amazon EKS |
 | CI/CD | Jenkins |
 | Source control | Git, GitHub |
 | Dependency security | npm audit |
 | Container security | Trivy |
 | Metrics collection | Prometheus |
 | Monitoring dashboards | Grafana |
-| Infrastructure as Code | Terraform — in progress |
+| Infrastructure as Code | Terraform |
 | Cloud platform | AWS |
 | Compute | Amazon EC2 |
 | Container registry | Amazon ECR |
@@ -308,6 +311,8 @@ The following screenshots demonstrate the successfully implemented Prometheus an
 | ![Redis persistence test](docs/screenshots/32-redis-data-persistence-test.png) | Redis data persistence verification |
 | ![EKS frontend deployment](docs/screenshots/33-eks-frontend-deployment-success.png) | Successful frontend deployment in EKS |
 | ![EKS frontend backend connectivity](docs/screenshots/34-eks-frontend-backend-connectivity.png) | Frontend-to-backend connectivity verification in EKS |
+| ![EKS Grafana monitoring](docs/screenshots/35-eks-grafana-monitoring-dashboard.png) | Grafana dashboard showing EKS backend request, memory, CPU and scrape-health monitoring |
+| ![Kubernetes infrastructure dashboard](docs/screenshots/36-kubernetes-infrastructure-dashboard.png) | CloudForge Kubernetes infrastructure dashboard |
 
 ## Prerequisites
 
@@ -549,8 +554,9 @@ The project uses Jenkins to automate application validation and security checks.
 | Checkout | Retrieves source from GitHub |
 | Prepare Reports | Creates report directories |
 | Compose Validation | Validates Docker Compose |
-| Backend Tests | Executes automated backend tests |
-| Dependency Audit | Runs npm audit |
+| Backend Tests | Installs backend dependencies and executes automated tests |
+| Dependency Audit | Audits backend npm dependencies |
+| Frontend CI Validation | Runs frontend npm ci, ESLint, production build and npm audit |
 | Docker Build | Builds frontend and backend images |
 | Trivy Scan | Scans container images |
 | Reporting | Publishes JUnit and archives reports |
@@ -592,7 +598,7 @@ The project integrates security validation into the CI pipeline.
 
 ### npm audit
 
-Checks backend dependency vulnerabilities.
+Checks backend and frontend dependency vulnerabilities. Both application dependency audits are included in the CI workflow.
 
 ### Trivy
 
@@ -722,9 +728,10 @@ The following enhancements are planned or in progress:
 - [x] Amazon ECR repository creation.
 - [x] Prometheus and Grafana monitoring deployment.
 - [x] AWS deployment verification and documentation.
-- [ ] Complete Terraform infrastructure modules and deployment.
-- [ ] Deploy the platform on Amazon EKS or ECS Fargate.
-- [ ] Integrate Jenkins with an automated AWS deployment pipeline.
+- [x] Implement Terraform modules for AWS networking, IAM, ECR and EKS.
+- [x] Provision and verify the Amazon EKS environment.
+- [x] Deploy and verify CloudForge application workloads on EKS.
+- [ ] Integrate Jenkins with automated ECR publishing and EKS deployment.
 - [x] Configure CloudWatch backend log collection with 30-day retention.
 - [x] Collect EC2 CPU, memory and root disk utilization metrics.
 - [x] Configure CloudWatch CPU, memory and disk alarms with SNS email notifications.
@@ -746,6 +753,9 @@ The following enhancements are planned or in progress:
 - Trivy container image vulnerability scanning.
 - Prometheus instrumentation and metrics collection.
 - Grafana datasource and dashboard provisioning.
+- Terraform infrastructure as code and AWS EKS.
+- Kubernetes workloads, services and persistent storage.
+- EKS application monitoring with Prometheus and Grafana.
 - Git and GitHub project management.
 - Linux and WSL troubleshooting.
 - DevSecOps practices and observability.

@@ -12,13 +12,18 @@ function getClients() {
 
   try {
     const kc = new k8s.KubeConfig();
-    kc.loadFromDefault();
+
+    if (process.env.KUBERNETES_SERVICE_HOST) {
+      kc.loadFromCluster();
+    } else {
+      kc.loadFromDefault();
+    }
 
     clients = {
-      core: kc.makeApiClient(k8s.CoreV1Api),
-      apps: kc.makeApiClient(k8s.AppsV1Api),
-    };
-
+	    core: kc.makeApiClient(k8s.CoreV1Api),
+	    apps: kc.makeApiClient(k8s.AppsV1Api),
+	    customObjects: kc.makeApiClient(k8s.CustomObjectsApi),
+};
     initializationError = null;
     return clients;
   } catch (error) {
@@ -37,6 +42,38 @@ function handleError(res, error) {
     error: 'Unable to retrieve Kubernetes resources',
     details: message,
   });
+}
+	function parseCpu(value = '0') {
+  const cpu = String(value);
+
+  if (cpu.endsWith('n')) return Number(cpu.slice(0, -1)) / 1_000_000;
+  if (cpu.endsWith('u')) return Number(cpu.slice(0, -1)) / 1_000;
+  if (cpu.endsWith('m')) return Number(cpu.slice(0, -1));
+
+  return Number(cpu) * 1000;
+}
+
+function parseMemory(value = '0') {
+  const memory = String(value);
+  const match = memory.match(/^([0-9.]+)(Ki|Mi|Gi|Ti|K|M|G|T)?$/);
+
+  if (!match) return 0;
+
+  const amount = Number(match[1]);
+  const unit = match[2] || '';
+
+  const multipliers = {
+    Ki: 1024,
+    Mi: 1024 ** 2,
+    Gi: 1024 ** 3,
+    Ti: 1024 ** 4,
+    K: 1000,
+    M: 1000 ** 2,
+    G: 1000 ** 3,
+    T: 1000 ** 4,
+  };
+
+  return amount * (multipliers[unit] || 1);
 }
 
 function metadata(item) {
@@ -246,3 +283,96 @@ router.get('/overview', async (_req, res) => {
 });
 
 module.exports = router;
+router.get('/metrics/nodes', async (_req, res) => {
+  const api = getClients();
+
+  if (!api) {
+    return handleError(res, new Error(initializationError));
+  }
+
+  try {
+    const result = await api.customObjects.listClusterCustomObject({
+      group: 'metrics.k8s.io',
+      version: 'v1beta1',
+      plural: 'nodes',
+    });
+
+    const items = (result.items || []).map((item) => ({
+      name: item.metadata?.name || 'unknown',
+      timestamp: item.timestamp || null,
+      window: item.window || null,
+      cpuMillicores: parseCpu(item.usage?.cpu),
+      memoryBytes: parseMemory(item.usage?.memory),
+      memoryMiB: Math.round(
+        parseMemory(item.usage?.memory) / (1024 * 1024)
+      ),
+    }));
+
+    return res.json({
+      status: 'connected',
+      count: items.length,
+      items,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+router.get('/metrics/pods', async (_req, res) => {
+  const api = getClients();
+
+  if (!api) {
+    return handleError(res, new Error(initializationError));
+  }
+
+  try {
+    const result = await api.customObjects.listClusterCustomObject({
+      group: 'metrics.k8s.io',
+      version: 'v1beta1',
+      plural: 'pods',
+    });
+
+    const items = (result.items || []).map((item) => {
+      const containers = (item.containers || []).map((container) => ({
+        name: container.name,
+        cpuMillicores: parseCpu(container.usage?.cpu),
+        memoryBytes: parseMemory(container.usage?.memory),
+        memoryMiB: Math.round(
+          parseMemory(container.usage?.memory) / (1024 * 1024)
+        ),
+      }));
+
+      return {
+        name: item.metadata?.name || 'unknown',
+        namespace: item.metadata?.namespace || 'unknown',
+        timestamp: item.timestamp || null,
+        window: item.window || null,
+        cpuMillicores: containers.reduce(
+          (total, container) => total + container.cpuMillicores,
+          0
+        ),
+        memoryBytes: containers.reduce(
+          (total, container) => total + container.memoryBytes,
+          0
+        ),
+        memoryMiB: Math.round(
+          containers.reduce(
+            (total, container) => total + container.memoryBytes,
+            0
+          ) / (1024 * 1024)
+        ),
+        containers,
+      };
+    });
+
+    return res.json({
+      status: 'connected',
+      count: items.length,
+      items,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+});

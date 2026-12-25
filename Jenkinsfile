@@ -49,6 +49,17 @@ pipeline {
             }
         }
 
+        stage('Frontend CI Validation') {
+            steps {
+                dir('application/frontend') {
+                    sh 'npm ci'
+                    sh 'npm run lint'
+                    sh 'npm run build'
+                    sh 'npm audit --audit-level=high'
+                }
+            }
+        }
+
         stage('Build Docker Images') {
             steps {
                 sh 'docker build -t cloudforge-backend:ci ./application/backend'

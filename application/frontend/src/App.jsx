@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
   Activity, ShieldCheck, GitBranch, Boxes, LayoutDashboard,
-  Server, Settings, Bell, Search, CheckCircle2, Clock3,
-  ArrowUpRight, ArrowDownRight, Container, Workflow,
-  Menu, X, CircleDot, LockKeyhole, Cloud, Zap, ExternalLink
-} from 'lucide-react'
+Server, Settings, Bell, CheckCircle2, Clock3,
+ArrowUpRight, ArrowDownRight, Container,
+Menu, X, CircleDot, LockKeyhole, Cloud, Zap, ExternalLink}
+from 'lucide-react'
 import './App.css'
 
 const navigation = [
@@ -58,6 +58,10 @@ function App() {
   const [jenkinsBuild, setJenkinsBuild] = useState(null)
   const [jenkinsLoading, setJenkinsLoading] = useState(true)
   const [jenkinsError, setJenkinsError] = useState(null)
+  const [nodeMetrics, setNodeMetrics] = useState(null)
+  const [podMetrics, setPodMetrics] = useState(null)
+  const [metricsLoading, setMetricsLoading] = useState(true)
+  const [metricsError, setMetricsError] = useState(null)
 
 useEffect(() => {
     let active = true
@@ -110,6 +114,58 @@ useEffect(() => {
       clearInterval(interval)
     }
   }, [API_BASE_URL])
+	useEffect(() => {
+  let active = true
+
+  async function fetchKubernetesMetrics() {
+    try {
+      const [nodeResponse, podResponse] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/kubernetes/metrics/nodes`, {
+          cache: 'no-store',
+        }),
+        fetch(`${API_BASE_URL}/api/kubernetes/metrics/pods`, {
+          cache: 'no-store',
+        }),
+      ])
+
+      if (!nodeResponse.ok || !podResponse.ok) {
+        throw new Error('Kubernetes metrics API is unavailable')
+      }
+
+      const [nodeData, podData] = await Promise.all([
+        nodeResponse.json(),
+        podResponse.json(),
+      ])
+
+      if (
+        nodeData.status !== 'connected' ||
+        podData.status !== 'connected'
+      ) {
+        throw new Error('Invalid Kubernetes metrics response')
+      }
+
+      if (!active) return
+
+      setNodeMetrics(nodeData)
+      setPodMetrics(podData)
+      setMetricsError(null)
+    } catch (error) {
+      if (!active) return
+      setMetricsError(error.message)
+    } finally {
+      if (active) setMetricsLoading(false)
+    }
+  }
+
+  fetchKubernetesMetrics()
+
+  const interval = setInterval(fetchKubernetesMetrics, 15000)
+
+  return () => {
+    active = false
+    clearInterval(interval)
+  }
+}, [API_BASE_URL])
 useEffect(() => {
     let active = true
 
@@ -388,6 +444,293 @@ useEffect(() => {
             )}
           </section>
         )}
+	  {active === 'Infrastructure' && (
+  <section className="page-content">
+    <section className="welcome-row">
+      <div>
+        <div className="eyebrow">
+          <span className="eyebrow-dot" /> KUBERNETES INFRASTRUCTURE
+        </div>
+        <h1>Infrastructure</h1>
+        <p className="welcome-description">
+          Live Kubernetes cluster inventory and resource utilization.
+        </p>
+      </div>
+      <span className="subtle-badge">
+        {kubernetesOverview?.status === 'connected'
+          ? 'CLUSTER CONNECTED'
+          : 'CHECKING CLUSTER'}
+      </span>
+    </section>
+
+    {kubernetesOverview ? (
+      <section className="metrics-grid">
+        <MetricCard
+          title="Nodes"
+          value={kubernetesOverview.summary.nodes}
+          change={`${kubernetesOverview.summary.readyNodes} ready`}
+          icon={Cloud}
+          tone="purple"
+          trend="flat"
+        />
+        <MetricCard
+          title="Pods"
+          value={kubernetesOverview.summary.pods}
+          change={`${kubernetesOverview.summary.runningPods} running`}
+          icon={Container}
+          tone="blue"
+          trend="flat"
+        />
+        <MetricCard
+          title="Deployments"
+          value={kubernetesOverview.summary.deployments}
+          change="Cluster deployments"
+          icon={GitBranch}
+          tone="green"
+          trend="flat"
+        />
+        <MetricCard
+          title="Services"
+          value={kubernetesOverview.summary.services}
+          change={`${kubernetesOverview.summary.namespaces} namespaces`}
+          icon={Boxes}
+          tone="orange"
+          trend="flat"
+        />
+      </section>
+    ) : (
+      <div className="panel">
+        {kubernetesLoading
+          ? 'Loading Kubernetes infrastructure...'
+          : `Infrastructure unavailable: ${kubernetesError || 'Unknown error'}`}
+      </div>
+    )}
+
+    <section className="resource-monitoring">
+      <div className="panel resource-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="panel-kicker">LIVE RESOURCE TELEMETRY</div>
+            <h2>Node and Pod Monitoring</h2>
+          </div>
+          <span className="subtle-badge">
+            {metricsError ? 'LAST AVAILABLE DATA' : 'LIVE · 15S REFRESH'}
+          </span>
+        </div>
+
+        <div className="resource-summary">
+          <div className="resource-stat">
+            <div className="resource-stat-heading">
+              <Activity size={17} />
+              <span>NODE CPU</span>
+            </div>
+            <strong>
+              {nodeMetrics
+                ? `${nodeMetrics.items.reduce(
+                    (total, node) => total + node.cpuMillicores, 0
+                  ).toFixed(2)} m`
+                : '--'}
+            </strong>
+            <small>Current consumption</small>
+          </div>
+
+          <div className="resource-stat">
+            <div className="resource-stat-heading">
+              <Server size={17} />
+              <span>NODE MEMORY</span>
+            </div>
+            <strong>
+              {nodeMetrics
+                ? `${nodeMetrics.items.reduce(
+                    (total, node) => total + node.memoryMiB, 0
+                  ).toLocaleString()} MiB`
+                : '--'}
+            </strong>
+            <small>Current consumption</small>
+          </div>
+
+          <div className="resource-stat">
+            <div className="resource-stat-heading">
+              <Container size={17} />
+              <span>MONITORED PODS</span>
+            </div>
+            <strong>{podMetrics?.count ?? '--'}</strong>
+            <small>Pods reporting metrics</small>
+          </div>
+        </div>
+
+        <div className="resource-table-heading">
+          <h3>Pod resource consumption</h3>
+          <span>{podMetrics ? `${podMetrics.count} pods` : 'Waiting...'}</span>
+        </div>
+
+        <div className="resource-table-wrap">
+          <table className="resource-table">
+            <thead>
+              <tr>
+                <th>Pod</th>
+                <th>Namespace</th>
+                <th>CPU</th>
+                <th>Memory</th>
+              </tr>
+            </thead>
+            <tbody>
+              {podMetrics?.items?.map((pod) => (
+                <tr key={`${pod.namespace}/${pod.name}`}>
+                  <td className="resource-pod-name">{pod.name}</td>
+                  <td>{pod.namespace}</td>
+                  <td>{pod.cpuMillicores.toFixed(2)} m</td>
+                  <td>{pod.memoryMiB.toLocaleString()} MiB</td>
+                </tr>
+              ))}
+              {!podMetrics && (
+                <tr>
+                  <td colSpan="4" className="resource-empty">
+                    {metricsLoading
+                      ? 'Loading resource metrics...'
+                      : 'Metrics unavailable'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </section>
+)}
+	  {active === 'Security Center' && (
+  <section className="page-content">
+    <section className="welcome-row">
+      <div>
+        <div className="eyebrow">
+          <span className="eyebrow-dot" /> DEVSECOPS SECURITY
+        </div>
+        <h1>Security Center</h1>
+        <p className="welcome-description">
+          Review CI pipeline health and available security validation information.
+        </p>
+      </div>
+      <ShieldCheck size={25} className="heading-icon" />
+    </section>
+
+    <section className="content-grid">
+      <div className="panel">
+        <div className="panel-heading">
+          <div>
+            <div className="panel-kicker">CI SECURITY PIPELINE</div>
+            <h2>Jenkins build status</h2>
+          </div>
+          <span className={`subtle-badge ${
+            jenkinsBuild?.status === 'SUCCESS' ? 'healthy' : ''
+          }`}>
+            {jenkinsLoading
+              ? 'LOADING'
+              : jenkinsError
+                ? 'UNAVAILABLE'
+                : jenkinsBuild?.status || 'UNKNOWN'}
+          </span>
+        </div>
+
+        <p className="panel-description">
+          Latest CloudForge-CI pipeline execution.
+        </p>
+
+        <div className="service-row">
+          <div className="service-copy">
+            <strong>Pipeline</strong>
+            <span>{jenkinsBuild?.job || 'CloudForge-CI'}</span>
+          </div>
+        </div>
+
+        <div className="service-row">
+          <div className="service-copy">
+            <strong>Latest build</strong>
+            <span>
+              {jenkinsBuild?.buildNumber != null
+                ? `#${jenkinsBuild.buildNumber}`
+                : 'Not available'}
+            </span>
+          </div>
+        </div>
+
+        <div className="service-row">
+          <div className="service-copy">
+            <strong>Last execution</strong>
+            <span>
+              {jenkinsBuild?.timestamp
+                ? new Date(jenkinsBuild.timestamp).toLocaleString()
+                : 'Not available'}
+            </span>
+          </div>
+        </div>
+
+        {jenkinsError && (
+          <p className="panel-description">
+            Jenkins connection error: {jenkinsError}
+          </p>
+        )}
+
+        {jenkinsBuild?.buildUrl && (
+          <div className="deployment-actions">
+            <a
+              className="primary-button"
+              href={jenkinsBuild.buildUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open Jenkins build <ExternalLink size={15} />
+            </a>
+          </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <div className="panel-heading">
+          <div>
+            <div className="panel-kicker">SECURITY VALIDATION</div>
+            <h2>Security reports</h2>
+          </div>
+          <ShieldCheck size={20} className="heading-icon" />
+        </div>
+
+        <p className="panel-description">
+          Security validation tools configured in the CI workflow.
+        </p>
+
+        <div className="service-row">
+          <div className="service-copy">
+            <strong>Trivy container scan</strong>
+            <span>Vulnerability scanning</span>
+          </div>
+          <ShieldCheck size={18} />
+        </div>
+
+        <div className="service-row">
+          <div className="service-copy">
+            <strong>Dependency audit</strong>
+            <span>Package vulnerability checks</span>
+          </div>
+          <LockKeyhole size={18} />
+        </div>
+
+        <div className="service-row">
+          <div className="service-copy">
+            <strong>Backend tests</strong>
+            <span>Automated test validation</span>
+          </div>
+          <CheckCircle2 size={18} />
+        </div>
+
+        <div className="resource-warning">
+          Individual scan results are not currently exposed through the
+          CloudForge API. Review the Jenkins build artifacts for actual
+          security reports.
+        </div>
+      </div>
+    </section>
+  </section>
+)}
                  {active === 'Services' && (
             <section className="page-content">
               <section className="welcome-row">
@@ -401,7 +744,6 @@ useEffect(() => {
                   </p>
                 </div>
               </section>
-
               <section className="content-grid">
                 {services.map((service) => {
                   const status =
@@ -542,11 +884,138 @@ useEffect(() => {
     trend="flat"
   />
 </section>
+			 <section className="resource-monitoring">
+  <div className="panel resource-panel">
+    <div className="panel-heading">
+      <div>
+        <div className="panel-kicker">LIVE INFRASTRUCTURE</div>
+        <h2>Kubernetes Resource Monitoring</h2>
+      </div>
+
+      <span className="subtle-badge">
+        <span className="resource-live-dot" />
+        {metricsError
+          ? 'LAST AVAILABLE DATA'
+          : metricsLoading
+            ? 'CONNECTING'
+            : 'LIVE · 15S REFRESH'}
+      </span>
+    </div>
+
+    <p className="panel-description">
+      Real-time CPU and memory consumption collected from the Kubernetes
+      Metrics API.
+    </p>
+
+    <div className="resource-summary">
+      <div className="resource-stat">
+        <div className="resource-stat-heading">
+          <Activity size={17} />
+          <span>NODE CPU USAGE</span>
+        </div>
+        <strong>
+          {nodeMetrics
+            ? `${nodeMetrics.items.reduce(
+                (total, node) => total + node.cpuMillicores,
+                0
+              ).toFixed(2)} m`
+            : metricsLoading ? '...' : '--'}
+        </strong>
+        <small>
+          {nodeMetrics
+            ? `${nodeMetrics.count} monitored node(s)`
+            : metricsError || 'Waiting for metrics'}
+        </small>
+      </div>
+
+      <div className="resource-stat">
+        <div className="resource-stat-heading">
+          <Server size={17} />
+          <span>NODE MEMORY USAGE</span>
+        </div>
+        <strong>
+          {nodeMetrics
+            ? `${nodeMetrics.items.reduce(
+                (total, node) => total + node.memoryMiB,
+                0
+              ).toLocaleString()} MiB`
+            : metricsLoading ? '...' : '--'}
+        </strong>
+        <small>Measured node memory consumption</small>
+      </div>
+
+      <div className="resource-stat">
+        <div className="resource-stat-heading">
+          <Container size={17} />
+          <span>MONITORED PODS</span>
+        </div>
+        <strong>
+          {podMetrics ? podMetrics.count : metricsLoading ? '...' : '--'}
+        </strong>
+        <small>Pods reporting resource metrics</small>
+      </div>
+    </div>
+
+    <div className="resource-table-heading">
+      <h3>Pod Resource Consumption</h3>
+      <span>{podMetrics ? `${podMetrics.count} pods` : 'Waiting...'}</span>
+    </div>
+
+    {metricsError && !podMetrics && (
+      <div className="resource-error">
+        Metrics unavailable: {metricsError}
+      </div>
+    )}
+
+    <div className="resource-table-wrap">
+      <table className="resource-table">
+        <thead>
+          <tr>
+            <th>Pod name</th>
+            <th>Namespace</th>
+            <th>CPU usage</th>
+            <th>Memory usage</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {podMetrics?.items
+            ?.slice()
+            .sort((a, b) => b.cpuMillicores - a.cpuMillicores)
+            .map((pod) => (
+              <tr key={`${pod.namespace}/${pod.name}`}>
+                <td className="resource-pod-name">{pod.name}</td>
+                <td>{pod.namespace}</td>
+                <td>{pod.cpuMillicores.toFixed(2)} m</td>
+                <td>{pod.memoryMiB.toLocaleString()} MiB</td>
+              </tr>
+            ))}
+
+          {!podMetrics && (
+            <tr>
+              <td colSpan="4" className="resource-empty">
+                {metricsLoading
+                  ? 'Loading Kubernetes resource metrics...'
+                  : 'No pod metrics available'}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    {metricsError && podMetrics && (
+      <div className="resource-warning">
+        Refresh failed. Showing the last successfully retrieved metrics.
+      </div>
+    )}
+  </div>
+</section>
           <section className="content-grid">
             <div className="panel pipeline-panel">
               <div className="panel-heading">
                 <div><div className="panel-kicker">DELIVERY</div><h2>CI/CD pipeline</h2></div>
-                <span className="subtle-badge"><Clock3 size={13} /> Planned workflow</span>
+                <span className="subtle-badge"><Clock3 size={13} />CI/CD INTEGRATED</span>
               </div>
               <p className="panel-description">The delivery journey from source code to production.</p>
               <div className="pipeline-list">
@@ -559,8 +1028,8 @@ useEffect(() => {
                   </div>
                 ))}
               </div>
-              <div className="pipeline-footer"><Zap size={15} /><span>Jenkins automation will be connected in a later milestone.</span></div>
-            </div>
+              <div className="pipeline-footer"><Zap size={15} /><span>Jenkins CI/CD integration is connected. Build status is available in Deployments.</span></div>
+		  </div>
 
             <div className="panel services-panel">
               <div className="panel-heading">

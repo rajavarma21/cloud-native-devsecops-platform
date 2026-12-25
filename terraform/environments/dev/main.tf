@@ -63,7 +63,7 @@ module "iam" {
 
 module "eks" {
   source              = "../../modules/eks"
-  admin_principal_arn = "arn:aws:iam::821224640841:user/devops-admin-user"
+  admin_principal_arn = var.admin_principal_arn
   project_name        = var.project_name
   environment         = var.environment
   cluster_name        = "${var.project_name}-${var.environment}-eks"
@@ -71,16 +71,17 @@ module "eks" {
 
   private_subnet_ids = module.network.private_subnet_ids
 
-  node_instance_types = ["t3.small"]
+  node_instance_types = ["m7i-flex.large"]
 
   min_size     = 1
   desired_size = 1
   max_size     = 2
 
-  # Secure default: private API endpoint only.
+  # Both private and restricted public API endpoint access are enabled.
   cluster_endpoint_public_access = true
   cluster_endpoint_public_access_cidrs = [
-    "116.73.177.61/32"
+    "116.73.122.66/32",
+    "115.97.71.123/32"
   ]
   # Enable only selected logs initially.
   cluster_enabled_log_types = [

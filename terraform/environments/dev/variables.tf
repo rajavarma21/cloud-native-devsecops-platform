@@ -15,3 +15,8 @@ variable "environment" {
   type        = string
   default     = "dev"
 }
+
+variable "admin_principal_arn" {
+  description = "IAM principal allowed to administer the EKS cluster"
+  type        = string
+}

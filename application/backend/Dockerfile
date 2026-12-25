@@ -16,6 +16,12 @@ COPY src ./src
 FROM node:22-alpine AS runtime
 
 ENV NODE_ENV=production
+ENV HOME=/home/node
+
+RUN apk add --no-cache aws-cli \
+    && mkdir -p /home/node/.kube /home/node/.aws \
+    && chown -R node:node /home/node/.kube /home/node/.aws
+
 WORKDIR /app
 
 COPY --from=build --chown=node:node /app/package*.json ./
