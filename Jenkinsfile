@@ -62,8 +62,8 @@ pipeline {
 
         stage('Build Docker Images') {
             steps {
-                sh 'docker build -t cloudforge-backend:ci ./application/backend'
-                sh 'docker build -t cloudforge-frontend:ci ./application/frontend'
+                sh 'docker build --pull -t cloudforge-backend:ci ./application/backend'
+                sh 'docker build --pull -t cloudforge-frontend:ci ./application/frontend'
             }
         }
 
