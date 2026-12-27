@@ -4,7 +4,7 @@ A cloud-native DevSecOps portfolio project demonstrating containerized applicati
 
 **Project:** CloudForge
 **Repository:** [cloud-native-devsecops-platform](https://github.com/rajavarma21/cloud-native-devsecops-platform)
-**Status:** CloudForge has an AWS EC2 Docker Compose deployment and an operational Amazon EKS environment. Jenkins Build #19 completed successfully with backend tests, frontend validation, dependency audits, Docker image builds and Trivy security scans. Amazon ECR, Prometheus and Grafana are implemented. Terraform validation has been completed against the existing infrastructure.
+**Status:** CloudForge includes a containerized application, AWS infrastructure defined with Terraform, Amazon ECR, and an Amazon EKS deployment. Jenkins Build #20 completed successfully, including backend tests, frontend validation, dependency audits, Docker image builds, Trivy security scans, ECR image publishing and automated EKS deployment. Backend and frontend rollouts were successful, and the deployed workloads were verified healthy.
 ---
 
 ## Table of Contents
@@ -61,12 +61,7 @@ The project follows DevSecOps principles by incorporating automated testing, sec
 - Prometheus metrics collection and Grafana dashboards, including EKS backend monitoring.
 - Backend readiness and Redis connectivity verification.
 
-**Deployment scope:** Jenkins currently performs continuous integration, validation, Docker image builds and security scans. Build #19 completed successfully. Automated ECR publishing and EKS deployment from Jenkins are not implemented and remain future enhancements.
-
-**Future enhancements:**
-
-- Automated Jenkins-to-AWS ECR publishing and EKS deployment.
-- Expanded Kubernetes deployment verification and operational automation.
+**Deployment scope:** Jenkins performs continuous integration, application validation, Docker image builds, vulnerability scanning, publishing of commit-tagged images to Amazon ECR, and deployment to Amazon EKS. Build #20 successfully completed this workflow. The pipeline verifies backend and frontend deployment rollouts.
 
 ---
 
@@ -105,6 +100,8 @@ flowchart TB
         Build[Docker Image Build]
         Trivy[Trivy Image Scan]
         Reports[JUnit and Security Reports]
+        ECR[Amazon ECR]
+        EKS[Amazon EKS]
 
         GitHub --> Jenkins
         Jenkins --> Tests
@@ -112,6 +109,8 @@ flowchart TB
         Audit --> Build
         Build --> Trivy
         Trivy --> Reports
+        Trivy --> ECR
+        ECR --> EKS
     end
 ```
 
@@ -134,6 +133,8 @@ flowchart TB
 6. Docker images are built.
 7. Trivy scans container images.
 8. JUnit and Trivy reports are published or archived.
+9. Successful image builds are tagged with the Git commit and pushed to Amazon ECR.
+10. Jenkins updates the backend and frontend deployments in Amazon EKS and verifies rollout completion.
 
 ---
 
@@ -429,7 +430,20 @@ Screenshots are included as practical evidence of the implementation. Each image
 | ![Backend tests](docs/screenshots/10-jenkins-backend-test-results.png) | Backend test results |
 | ![Build artifacts](docs/screenshots/11-jenkins-build-artifacts.png) | Archived CI artifacts |
 
-### Latest Jenkins CI Evidence — Build #19
+### Latest Jenkins CI/CD Evidence — Build #20
+
+Build #20 completed successfully, including ECR image publishing and EKS deployment. The following screenshots provide evidence from the actual Jenkins pipeline and deployed Kubernetes workloads.
+
+| Screenshot | Evidence |
+|---|---|
+| ![Jenkins Build 20 success](docs/screenshots/41-jenkins-build-20-full-success.png) | All Jenkins pipeline stages completed successfully |
+| ![Build 20 ECR push](docs/screenshots/42-jenkins-build-20-ecr-push.png) | Backend and frontend images pushed to Amazon ECR |
+| ![Build 20 EKS deployment](docs/screenshots/43-jenkins-build-20-eks-deployment.png) | Jenkins updated EKS workloads and verified deployment rollouts |
+| ![Build 20 EKS workloads](docs/screenshots/44-eks-build-20-workloads-healthy.png) | Backend and frontend deployments and Kubernetes pods verified healthy |
+
+The previous Build #19 evidence is retained below for historical CI and security-scan results.
+
+### Previous Jenkins CI Evidence — Build #19
 
 Build #19 completed successfully. The evidence below is from the actual Jenkins build.
 
@@ -799,6 +813,12 @@ GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=replace-with-a-strong-password
 ```
 
+The Jenkins integration settings (`JENKINS_URL`, `JENKINS_USER` and
+`JENKINS_API_TOKEN`) are optional. Configure all three with your Jenkins
+instance URL, username and API token to enable the backend Jenkins build-status
+endpoint. If they are not configured, the endpoint reports that Jenkins
+integration is unavailable; the rest of the application can still run.
+
 Save the file. The `.env` file is excluded from Git. Never commit credentials.
 
 ### 3. Install and validate application dependencies
@@ -1124,7 +1144,7 @@ Repository access credentials should be configured through Jenkins credentials w
 
 ### 4. Pipeline stages
 
-The current Jenkinsfile implements the following continuous integration stages:
+The current Jenkinsfile implements the following CI/CD stages:
 
 | Stage | Implementation |
 |---|---|
@@ -1136,6 +1156,8 @@ The current Jenkinsfile implements the following continuous integration stages:
 | Frontend CI Validation | Runs frontend `npm ci`, ESLint, production build and npm audit |
 | Build Docker Images | Builds backend and frontend images using Docker |
 | Container Image Security Scan | Scans both images using Trivy with HIGH and CRITICAL severity gates and exit code 1 |
+| Push Images to ECR | Authenticates to Amazon ECR and pushes commit-tagged backend and frontend images |
+| Deploy to EKS | Updates backend and frontend Kubernetes deployments and verifies rollout status |
 
 The container image scanner currently uses `aquasec/trivy:latest`.
 The Trivy image tag is not pinned to a specific version.
@@ -1155,10 +1177,7 @@ The archived reports include:
 - `trivy-backend.json`
 - `trivy-frontend.json`
 
-**CI/CD scope:** The current Jenkins pipeline performs continuous
-integration, testing, image building and security scanning. It does
-not automatically publish images to Amazon ECR or deploy workloads
-to Amazon EKS. Those capabilities remain planned enhancements.
+**CI/CD scope:** Jenkins Build #20 successfully completed the end-to-end pipeline, including testing, dependency auditing, image building, Trivy scanning, ECR publishing and EKS deployment. Images use Git commit-based tags. The deployment stage updates the backend and frontend workloads and checks rollout completion.
 
 ## DevSecOps and Security
 
@@ -1580,10 +1599,11 @@ The following checklist distinguishes implemented capabilities from planned engi
 - [x] Configure CloudWatch CPU, memory and disk alarms with SNS email notifications.
 - [x] Document local setup, Terraform validation, EKS deployment and end-to-end verification.
 - [x] Document Jenkins CI stages, dependency audits and Trivy security scanning.
+- [x] Configure Jenkins to publish commit-tagged backend and frontend images to Amazon ECR.
+- [x] Configure Jenkins to deploy backend and frontend images to Amazon EKS.
+- [x] Verify EKS deployment rollouts and capture Build #20 evidence.
 
 **Planned improvements**
-
-- [ ] Integrate Jenkins with automated ECR publishing and EKS deployment.
 - [ ] Improve Prometheus alerting and infrastructure monitoring.
 - [ ] Review container image version pinning and security.
 - [ ] Improve automated deployment health checks and rollback.
@@ -1594,7 +1614,7 @@ The following checklist distinguishes implemented capabilities from planned engi
 ## Skills Demonstrated
 
 - Docker and Docker Compose.
-- Jenkins continuous integration pipeline development.
+- Jenkins CI/CD pipeline development, including Amazon ECR publishing and Amazon EKS deployment.
 - Node.js and Express application deployment.
 - Redis integration.
 - Automated backend testing.
